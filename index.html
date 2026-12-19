@@ -1,0 +1,269 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#172554">
+<title>Apartman Yönetimi</title>
+<style>
+:root{--navy:#172554;--blue:#2563eb;--bg:#f1f5f9;--white:#fff;--text:#172033;--muted:#64748b;--green:#15803d;--red:#dc2626}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+header{background:var(--navy);color:white;padding:20px 18px}
+header h1{font-size:21px;margin:0 0 5px}
+header p{margin:0;color:#cbd5e1;font-size:13px}
+main{max-width:1100px;margin:auto;padding:18px 14px 90px}
+nav{display:flex;gap:8px;overflow:auto;padding:12px;background:white;position:sticky;top:0;z-index:5;border-bottom:1px solid #e2e8f0}
+nav button{white-space:nowrap;border:0;border-radius:9px;padding:11px 14px;background:#e2e8f0;color:#334155;font-weight:bold}
+nav button.active{background:var(--navy);color:white}
+.page{display:none}.page.active{display:block}
+h2{font-size:20px;margin:10px 0 16px}
+h3{font-size:16px;margin:0 0 12px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.card,.panel{background:white;border-radius:14px;padding:17px;box-shadow:0 2px 8px #0f172a0a}
+.card small{color:var(--muted);display:block;margin-bottom:9px}
+.card strong{font-size:22px}
+.green{color:var(--green)}.red{color:var(--red)}
+.panel{margin-bottom:16px}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{font-size:13px;color:#475569;display:block;margin-bottom:5px}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;background:white;font-size:16px;color:var(--text)}
+button{cursor:pointer}
+.primary,.secondary,.danger{border:0;border-radius:9px;padding:12px 15px;font-weight:bold}
+.primary{background:var(--blue);color:white}
+.secondary{background:#e2e8f0;color:#1e293b}
+.danger{background:#fee2e2;color:#991b1b}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #e2e8f0}
+th{color:#64748b;font-size:12px}
+.tablewrap{overflow-x:auto}
+.status{display:inline-block;padding:5px 8px;border-radius:20px;background:#dcfce7;color:#166534;font-size:12px}
+.muted{color:var(--muted);font-size:13px}
+.hidden{display:none!important}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#172554;color:white;padding:12px 18px;border-radius:10px;display:none;z-index:20}
+@media(max-width:650px){
+ main{padding:14px 10px 90px}
+ .cards{grid-template-columns:1fr 1fr}
+ .card:last-child{grid-column:span 2}
+ .card strong{font-size:19px}
+ .formgrid{grid-template-columns:1fr}
+ header{padding:17px 14px}
+ nav{padding:9px}
+ nav button{padding:10px 12px;font-size:13px}
+ th,td{padding:10px 7px}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>Apartman Yönetimi</h1>
+ <p>Gelir, gider ve aidat takip sistemi</p>
+</header>
+<nav>
+ <button class="active" data-page="dashboard">Genel Bakış</button>
+ <button data-page="transactions">Gelir-Gider</button>
+ <button data-page="dues">Aidat Takibi</button>
+ <button data-page="reports">Raporlar</button>
+ <button data-page="backup">Yedekleme</button>
+</nav>
+<main>
+<section id="dashboard" class="page active">
+ <h2>Genel Bakış</h2>
+ <div class="cards">
+  <div class="card"><small>Toplam Gelir</small><strong class="green" id="totalIncome">0 ₺</strong></div>
+  <div class="card"><small>Toplam Gider</small><strong class="red" id="totalExpense">0 ₺</strong></div>
+  <div class="card"><small>Güncel Bakiye</small><strong id="balance">0 ₺</strong></div>
+ </div>
+ <div class="panel">
+  <h3>Son İşlemler</h3>
+  <div class="tablewrap"><table><thead><tr><th>Tarih</th><th>Tür</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody id="recentRows"></tbody></table></div>
+ </div>
+ <div class="panel">
+  <h3>Aidat Durumu</h3>
+  <p class="muted" id="duesSummary">Henüz aidat kaydı bulunmuyor.</p>
+ </div>
+</section>
+
+<section id="transactions" class="page">
+ <h2>Gelir-Gider Kayıtları</h2>
+ <div class="panel">
+  <h3>Yeni Kayıt Ekle</h3>
+  <form id="entryForm">
+   <div class="formgrid">
+    <div><label>Kayıt Türü</label><select id="kind"><option value="income">Gelir</option><option value="expense">Gider</option></select></div>
+    <div><label>Tarih</label><input type="date" id="date" required></div>
+    <div id="incomeTypeWrap"><label>Gelir Türü</label><select id="incomeType"><option value="dues">Aidat</option><option value="other">Diğer Gelir</option></select></div>
+    <div id="unitWrap"><label>Daire No</label><select id="unit"></select></div>
+    <div id="startWrap"><label>Aidat Başlangıç Ayı</label><input type="month" id="startMonth"></div>
+    <div id="endWrap"><label>Aidat Bitiş Ayı</label><input type="month" id="endMonth"></div>
+    <div id="descWrap"><label>Açıklama</label><input id="description" placeholder="Örn. Elektrik faturası"></div>
+    <div><label>Tutar (₺)</label><input type="number" id="amount" min="0.01" step="0.01" required placeholder="0,00"></div>
+   </div>
+   <div class="actions"><button class="primary" type="submit" id="saveBtn">Kaydı Ekle</button><button class="secondary hidden" type="button" id="cancelEdit">Vazgeç</button></div>
+  </form>
+ </div>
+ <div class="panel">
+  <h3>İşlem Listesi</h3>
+  <div class="formgrid" style="margin-bottom:12px">
+   <div><label>Tür filtresi</label><select id="filterKind"><option value="all">Tümü</option><option value="income">Gelirler</option><option value="expense">Giderler</option></select></div>
+   <div><label>Ay filtresi</label><input type="month" id="filterMonth"></div>
+  </div>
+  <div class="tablewrap"><table><thead><tr><th>Tarih</th><th>Tür</th><th>Açıklama</th><th>Tutar</th><th>İşlem</th></tr></thead><tbody id="entryRows"></tbody></table></div>
+ </div>
+</section>
+
+<section id="dues" class="page">
+ <h2>Aidat Takibi</h2>
+ <div class="panel">
+  <p class="muted">Her daire için kaydedilen aidat dönemlerinin bitiş ayı esas alınarak son ödenen ay gösterilir.</p>
+  <div class="tablewrap"><table><thead><tr><th>Daire</th><th>Son Ödenen Ay</th><th>Durum</th></tr></thead><tbody id="duesRows"></tbody></table></div>
+ </div>
+</section>
+
+<section id="reports" class="page">
+ <h2>Raporlar</h2>
+ <div class="panel">
+  <h3>Aylık Rapor</h3>
+  <label>Rapor Ayı</label><input type="month" id="reportMonth">
+  <div class="cards" style="margin-top:14px">
+   <div class="card"><small>Gelir</small><strong class="green" id="monthIncome">0 ₺</strong></div>
+   <div class="card"><small>Gider</small><strong class="red" id="monthExpense">0 ₺</strong></div>
+   <div class="card"><small>Fark</small><strong id="monthBalance">0 ₺</strong></div>
+  </div>
+ </div>
+ <div class="panel">
+  <h3>Yıllık Rapor</h3>
+  <label>Yıl</label><input type="number" id="reportYear" min="2000" max="2100">
+  <div class="cards" style="margin-top:14px">
+   <div class="card"><small>Yıllık Gelir</small><strong class="green" id="yearIncome">0 ₺</strong></div>
+   <div class="card"><small>Yıllık Gider</small><strong class="red" id="yearExpense">0 ₺</strong></div>
+   <div class="card"><small>Yıllık Fark</small><strong id="yearBalance">0 ₺</strong></div>
+  </div>
+ </div>
+ <button class="primary" onclick="exportCSV()">İşlemleri CSV Olarak İndir</button>
+</section>
+
+<section id="backup" class="page">
+ <h2>Yedekleme ve Veri Yönetimi</h2>
+ <div class="panel">
+  <h3>Verileri Yedekle</h3>
+  <p class="muted">Kayıtlarınızı JSON dosyası olarak cihazınıza indirin. Düzenli yedek almanız önerilir.</p>
+  <button class="primary" onclick="backupData()">Yedek Dosyası İndir</button>
+ </div>
+ <div class="panel">
+  <h3>Yedekten Geri Yükle</h3>
+  <p class="muted">Daha önce aldığınız JSON yedeğini seçin. Mevcut kayıtlarınızın üzerine yazılır.</p>
+  <input type="file" id="restoreFile" accept=".json,application/json">
+  <div class="actions"><button class="secondary" onclick="restoreData()">Yedeği Geri Yükle</button></div>
+ </div>
+ <div class="panel">
+  <h3>Verileri Sil</h3>
+  <p class="muted">Tüm gelir ve gider kayıtlarını kalıcı olarak siler.</p>
+  <button class="danger" onclick="clearData()">Tüm Kayıtları Sil</button>
+ </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+const DB_NAME="ApartmanYonetimDB", STORE="records";
+let db, records=[], editingId=null;
+const $=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY"}).format(n||0);
+const monthName=m=>m?new Date(m+"-01T12:00:00").toLocaleDateString("tr-TR",{month:"long",year:"numeric"}):"Ödeme yok";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(s){$("toast").textContent=s;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",2400)}
+function openDB(){return new Promise((resolve,reject)=>{let r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:"id",autoIncrement:true});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function request(mode,fn){return new Promise((resolve,reject)=>{let tx=db.transaction(STORE,mode),s=tx.objectStore(STORE),r=fn(s);tx.oncomplete=()=>resolve(r?.result);tx.onerror=()=>reject(tx.error)})}
+async function load(){records=await request("readonly",s=>s.getAll());records.sort((a,b)=>b.date.localeCompare(a.date));render()}
+async function addRecord(data){await request("readwrite",s=>s.add(data));await load()}
+async function updateRecord(data){await request("readwrite",s=>s.put(data));await load()}
+async function deleteRecord(id){await request("readwrite",s=>s.delete(id));await load()}
+function fillUnits(){for(let i=1;i<=19;i++)$("unit").add(new Option(i+". Daire",i))}
+function showPage(name){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===name));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===name));if(name==="reports")renderReports()}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+function updateForm(){
+ let income=$("kind").value==="income",dues=income&&$("incomeType").value==="dues";
+ $("incomeTypeWrap").classList.toggle("hidden",!income);
+ $("unitWrap").classList.toggle("hidden",!dues);
+ $("startWrap").classList.toggle("hidden",!dues);
+ $("endWrap").classList.toggle("hidden",!dues);
+ $("descWrap").classList.toggle("hidden",dues);
+ $("unit").required=dues;$("startMonth").required=dues;$("endMonth").required=dues;
+}
+$("kind").onchange=updateForm;$("incomeType").onchange=updateForm;
+$("entryForm").onsubmit=async e=>{
+ e.preventDefault();
+ let kind=$("kind").value,incomeType=$("incomeType").value,dues=kind==="income"&&incomeType==="dues";
+ let start=$("startMonth").value,end=$("endMonth").value;
+ if(dues&&(!start||!end||end<start)){toast("Aidat aylarını kontrol edin.");return}
+ let desc=dues?`${$("unit").value}. Daire aidatı (${start} - ${end})`:$("description").value.trim();
+ if(!desc){toast("Açıklama girin.");return}
+ let data={type:kind,date:$("date").value,description:desc,amount:Number($("amount").value),category:dues?"dues":income?"other":"expense",unit:dues?Number($("unit").value):null,startMonth:dues?start:null,endMonth:dues?end:null};
+ if(!data.date||!Number.isFinite(data.amount)||data.amount<=0){toast("Tarih ve tutarı kontrol edin.");return}
+ if(editingId!==null){data.id=editingId;await updateRecord(data);toast("Kayıt güncellendi.")}else{await addRecord(data);toast("Kayıt eklendi.")}
+ resetForm();
+};
+function resetForm(){$("entryForm").reset();$("date").value=new Date().toISOString().slice(0,10);editingId=null;$("saveBtn").textContent="Kaydı Ekle";$("cancelEdit").classList.add("hidden");updateForm()}
+$("cancelEdit").onclick=resetForm;
+function editRecord(id){
+ let r=records.find(x=>x.id===id);if(!r)return;
+ showPage("transactions");editingId=id;$("kind").value=r.type;$("date").value=r.date;$("amount").value=r.amount;
+ $("incomeType").value=r.category==="dues"?"dues":"other";
+ if(r.category==="dues"){$("unit").value=r.unit;$("startMonth").value=r.startMonth;$("endMonth").value=r.endMonth}
+ else $("description").value=r.description;
+ updateForm();$("saveBtn").textContent="Değişiklikleri Kaydet";$("cancelEdit").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"});
+}
+async function removeRecord(id){if(confirm("Bu kayıt silinsin mi?")){await deleteRecord(id);toast("Kayıt silindi.")}}
+function filtered(){let kind=$("filterKind").value,month=$("filterMonth").value;return records.filter(r=>(kind==="all"||r.type===kind)&&(!month||r.date.startsWith(month)))}
+function renderTransactions(){
+ $("entryRows").innerHTML=filtered().map(r=>`<tr><td>${esc(r.date)}</td><td>${r.type==="income"?"Gelir":"Gider"}</td><td>${esc(r.description)}</td><td>${money(r.amount)}</td><td><button class="secondary" onclick="editRecord(${r.id})">Düzenle</button> <button class="danger" onclick="removeRecord(${r.id})">Sil</button></td></tr>`).join("")||'<tr><td colspan="5">Kayıt bulunmuyor.</td></tr>';
+}
+$("filterKind").onchange=renderTransactions;$("filterMonth").onchange=renderTransactions;
+function lastPaid(unit){
+ return records.filter(r=>r.category==="dues"&&r.unit===unit).map(r=>r.endMonth).sort().pop()||"";
+}
+function renderDues(){
+ $("duesRows").innerHTML=Array.from({length:19},(_,i)=>{let m=lastPaid(i+1);return `<tr><td>${i+1}. Daire</td><td>${monthName(m)}</td><td>${m?'<span class="status">Ödeme kaydı var</span>':'<span class="muted">Kayıt yok</span>'}</td></tr>`}).join("");
+ let paid=Array.from({length:19},(_,i)=>lastPaid(i+1)).filter(Boolean).length;
+ $("duesSummary").textContent=`19 dairenin ${paid} tanesi için aidat ödeme kaydı bulunuyor.`;
+}
+function renderReports(){
+ let m=$("reportMonth").value,y=String($("reportYear").value||new Date().getFullYear());
+ let mr=records.filter(r=>m&&r.date.startsWith(m)),yr=records.filter(r=>r.date.startsWith(y));
+ function sums(arr){let inc=arr.filter(r=>r.type==="income").reduce((a,r)=>a+r.amount,0),exp=arr.filter(r=>r.type==="expense").reduce((a,r)=>a+r.amount,0);return [inc,exp,inc-exp]}
+ let a=sums(mr),b=sums(yr);
+ ["monthIncome","monthExpense","monthBalance"].forEach((id,i)=>$(id).textContent=money(a[i]));
+ ["yearIncome","yearExpense","yearBalance"].forEach((id,i)=>$(id).textContent=money(b[i]));
+}
+$("reportMonth").onchange=renderReports;$("reportYear").onchange=renderReports;
+function render(){
+ let inc=records.filter(r=>r.type==="income").reduce((a,r)=>a+r.amount,0),exp=records.filter(r=>r.type==="expense").reduce((a,r)=>a+r.amount,0);
+ $("totalIncome").textContent=money(inc);$("totalExpense").textContent=money(exp);$("balance").textContent=money(inc-exp);
+ $("balance").className=inc-exp>=0?"green":"red";
+ $("recentRows").innerHTML=records.slice(0,6).map(r=>`<tr><td>${esc(r.date)}</td><td>${r.type==="income"?"Gelir":"Gider"}</td><td>${esc(r.description)}</td><td>${money(r.amount)}</td></tr>`).join("")||'<tr><td colspan="4">Henüz kayıt yok.</td></tr>';
+ renderTransactions();renderDues();renderReports();
+}
+function download(content,name,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+function backupData(){download(JSON.stringify({version:1,exportedAt:new Date().toISOString(),records},null,2),"apartman_yedek.json","application/json")}
+async function restoreData(){
+ let f=$("restoreFile").files[0];if(!f){toast("Önce yedek dosyası seçin.");return}
+ if(!confirm("Mevcut kayıtlar silinip yedek dosyasındaki kayıtlar yüklenecek. Devam edilsin mi?"))return;
+ try{let obj=JSON.parse(await f.text());if(!Array.isArray(obj.records))throw Error("invalid");await request("readwrite",s=>s.clear());for(let r of obj.records){delete r.id;await addRecord(r)}await load();toast("Yedek geri yüklendi.");}
+ catch(e){toast("Yedek dosyası okunamadı.")}
+}
+async function clearData(){if(!confirm("Bütün kayıtlar kalıcı olarak silinsin mi?"))return;await request("readwrite",s=>s.clear());await load();toast("Kayıtlar silindi.")}
+function exportCSV(){
+ let rows=[["Tarih","Tür","Açıklama","Tutar","Daire","Başlangıç Ayı","Bitiş Ayı"],...records.map(r=>[r.date,r.type==="income"?"Gelir":"Gider",r.description,r.amount,r.unit||"",r.startMonth||"",r.endMonth||""])];
+ let csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\r\n");
+ download(csv,"apartman_gelir_gider.csv","text/csv;charset=utf-8");
+}
+(async()=>{
+ try{db=await openDB();fillUnits();$("date").value=new Date().toISOString().slice(0,10);$("reportMonth").value=new Date().toISOString().slice(0,7);$("reportYear").value=new Date().getFullYear();updateForm();await load();}
+ catch(e){alert("Tarayıcı veritabanı açılamadı. Lütfen güncel Chrome, Edge veya Safari kullanın.")}
+})();
+</script>
+</body>
+</html>
